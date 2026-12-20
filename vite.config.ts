@@ -35,7 +35,7 @@ export default defineConfig({
         cacheId: 'namgim-independent-v2',
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/(?:api\/|signin-with-chatgpt|signout-with-chatgpt|callback)/],
+        navigateFallbackDenylist: [/\/namgim-offline\.html(?:\?|$)/],
         clientsClaim: true,
         skipWaiting: true,
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
