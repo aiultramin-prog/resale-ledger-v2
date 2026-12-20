@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vite/
+.local/
+*.log
+*.zip
+*.csv
+.env*
+*.state
+*backup*.json
+*백업*.json
