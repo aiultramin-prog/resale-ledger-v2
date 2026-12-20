@@ -161,3 +161,115 @@ test('an existing v2 offline ledger upgrades in place and is the first writer af
  expect((await other.db.items.toArray())[0].name).toBe('original');
  expect(await upgraded.db.items.count()).toBe(1);
 });
+
+import { pairSession, hostPhone, offer, parseTicket, pcTransport, type Exchange, type Mode, ticketUrl, watchEnd, sayEnd } from '../src/data/pair';
+async function pairing(mode:Mode,link:Exchange){
+ const ctrl=new AbortController();
+ const item=await offer(mode);
+ const url=ticketUrl(item.ticket,'https://example.com/ledger/?shared=1');
+ expect(url).not.toContain('github_pat_');
+ expect(url).not.toContain('fixture');
+ const parsed=new URL(url);
+ expect(parsed.search).toBe(mode==='qr'?'':'?shared=1');
+ const join=await parseTicket(parsed.hash.split('/').at(-1)!,mode);
+ const [first,second]=await Promise.all([pairSession(item,ctrl.signal,link),pairSession(join,ctrl.signal,link)]);
+ await expect(pairSession(item,ctrl.signal,link)).rejects.toThrow('used');
+ const [phone,pc]=mode==='qr'?[second,first]:[first,second];
+ return {phone,pc,ctrl};
+}
+const pairingTest=async(mode:Mode,link:Exchange)=>{
+ const {phone,pc,ctrl}=await pairing(mode,link);
+ try{
+  const store=cloud(), mobile=await open(), shared=await open(true);
+  const it=await add(mobile,'SYNTHETIC_TRIAL_789');
+  await store.sync(mobile);
+  void hostPhone(phone,store.connect(),()=>{});
+  const client=pcTransport(pc,()=>{});
+  expect((await syncLedger(shared,undefined,client)).phase).toBe('ok');
+  expect((await shared.db.items.get(it.id))?.name).toBe('SYNTHETIC_TRIAL_789');
+  await shared.sell(it.id,it.rev,{price:400,date:day});
+  expect((await syncLedger(shared,undefined,client)).phase).toBe('ok');
+  await store.sync(mobile);
+  expect((await mobile.computeNow()).totals.netProfit).toBe(100);
+  expect(await recall(shared)).toBeNull();
+  await expect(client('/contents/README.md',{method:'PUT'})).rejects.toThrow('data');
+  await expect(client('/api/book/'+'a'.repeat(64),{method:'PUT',body:'{}'})).rejects.toThrow('data');
+  expect(store.calls()).toBe(2);
+  let done=false;
+  await Promise.all([watchEnd(pc,'phone',()=>{done=true}),sayEnd(phone,'phone')]);
+  expect(done).toBe(true);
+  ctrl.abort();
+  await expect(client('/api/sync')).rejects.toThrow();
+ } finally {ctrl.abort()}
+};
+
+function rendezvous(){
+ type Bytes=Uint8Array<ArrayBuffer>;
+ const waiting=new Map<string,{body?:Bytes;resolve:(v:Bytes)=>void}>();
+ const sent:Bytes[]=[];
+ const pipe:Exchange=(slot,signal,body)=>{
+   if(body)sent.push(body);
+   const other=waiting.get(slot);
+   if(other){
+     waiting.delete(slot);
+     other.resolve(body??new Uint8Array());
+     return Promise.resolve(other.body??new Uint8Array());
+   }
+   return new Promise((resolve,reject)=>{
+     const closed=()=>{waiting.delete(slot);reject(Error('closed'))};
+     signal.addEventListener('abort',closed,{once:true});
+     waiting.set(slot,{body,resolve:v=>{signal.removeEventListener('abort',closed);resolve(v)}});
+   });
+ };
+ return {pipe,sent};
+}
+for(const mode of ['qr','link'] as const){
+ test(mode+' opens only after pairing and syncs a sale without exposing GitHub access',async()=>{
+   const {pipe,sent}=rendezvous();
+   await pairingTest(mode,pipe);
+   expect(sent.length).toBeGreaterThan(8);
+   for(const msg of sent){
+     expect(new TextDecoder().decode(msg)).not.toMatch(/SYNTHETIC_TRIAL_789|github_pat_|fixture|api\/sync|api\/book/);
+   }
+ });
+}
+test('only a fresh, matching invitation can be accepted',async()=>{
+ const item=await offer('qr');
+ await expect(parseTicket(item.ticket.value,'link')).rejects.toThrow('ticket');
+ await expect(parseTicket('anything','qr')).rejects.toThrow('ticket');
+ const clock=vi.spyOn(Date,'now').mockReturnValue(item.ticket.expires+1);
+ try{
+   await expect(parseTicket(item.ticket.value,'qr')).rejects.toThrow('expired');
+   await expect(pairSession(item,new AbortController().signal)).rejects.toThrow('expired');
+ }finally{clock.mockRestore()}
+});
+test('a changed packet is rejected before it can touch the ledger',async()=>{
+ const {pipe}=rendezvous();
+ const {pc,phone,ctrl}=await pairing('qr',async(slot,signal,payload)=>{
+   if(slot.endsWith('-requests')&&payload)payload[payload.length-1]^=1;
+   return pipe(slot,signal,payload);
+ });
+ await Promise.all([pc.send('requests',{seq:1}),expect(phone.receive('requests')).rejects.toThrow()]);
+ ctrl.abort();
+});
+test('on interruption, unsent changes remain in the tab and sync only to the same repository',async()=>{
+ const store=cloud(), mobile=await open(), shared=await open(true);
+ const item=await add(mobile,'unsent');
+ await store.sync(mobile);
+ const first=await pairing('qr',rendezvous().pipe);
+ void hostPhone(first.phone,store.connect(),()=>{});
+ const transport=pcTransport(first.pc,()=>{});
+ await syncLedger(shared,undefined,transport);
+ first.ctrl.abort();
+ await shared.sell(item.id,item.rev,{price:500,date:day});
+ await expect(syncLedger(shared,undefined,transport)).rejects.toThrow();
+ expect(await shared.db.cloud.get('dirty')).toBeTruthy();
+ const second=await pairing('qr',rendezvous().pipe);
+ try{
+  void hostPhone(second.phone,store.connect(),()=>{});
+  await syncLedger(shared,undefined,pcTransport(second.pc,()=>{}));
+  expect(await shared.db.cloud.get('dirty')).toBeUndefined();
+  await store.sync(mobile);
+  expect((await mobile.computeNow()).totals.netProfit).toBe(200);
+ }finally{second.ctrl.abort()}
+});

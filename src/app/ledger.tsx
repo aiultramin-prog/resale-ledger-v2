@@ -50,7 +50,7 @@ export function useLedger(): LedgerCtx {
 type OpenState = { status: 'opening' } | { status: 'ready'; repo: Repo; db: LedgerDB } | { status: 'error'; error: Error };
 
 export function LedgerProvider({ children, fallback }: { children: ReactNode; fallback: (s: { status: string; error?: Error; retry: () => void }) => ReactNode }) {
-  const [kind, setKind] = useState<LedgerKind>(() => new URLSearchParams(location.search).has('shared') ? 'main' : prefs.ledger());
+  const [kind, setKind] = useState<LedgerKind>(() => new URLSearchParams(location.search).has('shared') || location.hash==='#/pc' || location.hash.startsWith('#/pair/') ? 'main' : prefs.ledger());
   const [state, setState] = useState<OpenState>({ status: 'opening' });
   const [attempt, setAttempt] = useState(0);
   const [hide, setHideState] = useState(() => prefs.hide());

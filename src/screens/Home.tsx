@@ -339,10 +339,10 @@ function Welcome() {
           <span className="muted">팔고 나서 남은 돈만 또렷하게.</span>
         </h1>
         <SyncBadge />
-        <p>{offline?'백업 파일에서 복원하거나 새로 시작하세요. 사용 후 ZIP을 별도로 저장해 두세요.':repo.opts.temporary?'공용 PC에서는 GitHub를 연결하고 사용하세요. 이 탭을 닫으면 기기에 기록이 남지 않아요.':'로그인 없이 기록하세요. 기존 장부나 다른 기기의 데이터도 가져올 수 있어요.'}</p>
+        <p>{offline?'백업 파일에서 복원하거나 새로 시작하세요. 사용 후 ZIP을 별도로 저장해 두세요.':repo.opts.temporary?'공용 PC에서는 거래 내역을 이 탭에만 보관해요. 사용 후 동기화 상태를 확인하고 종료하세요.':'로그인 없이 기록하세요. 기존 장부나 다른 기기의 데이터도 가져올 수 있어요.'}</p>
         <div className="col" style={{ gap: 10, width: '100%' }}>
-          <button className="btn primary block" onClick={() => repo.opts.temporary?go('/more/sync'):openBuy(ui)}>
-            <Icon name={repo.opts.temporary?'cloudCheck':'cart'} size={20} /> {repo.opts.temporary?'GitHub에서 내 장부 열기':'첫 매입 기록하기'}
+          <button className="btn primary block" onClick={() => openBuy(ui)}>
+            <Icon name="cart" size={20} /> 첫 매입 기록하기
           </button>
           <button className="btn soft block" onClick={() => go('/more/sync')}>
             <Icon name="cloudCheck" size={20} /> {offline?"오프라인 사용 안내":"기기 동기화 설정"}

@@ -10,7 +10,7 @@ type Cursor=Head & {book:Book};
 type Local={cursor?:Cursor;dirty?:string};
 export type Answer={revision:number;mark?:string;choices:Record<string,PickSide>};
 export type SyncResult={phase:'ok'|'empty'|'conflict';revision:number;mark?:string;conflicts?:Dispute[];updated?:number};
-type Transport=(path:string,init?:RequestInit)=>Promise<Response>;
+export type Transport=(path:string,init?:RequestInit)=>Promise<Response>;
 const encoder=new TextEncoder();
 async function sha(data:ArrayBuffer){
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),c=>c.toString(16).padStart(2,'0')).join('');

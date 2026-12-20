@@ -10,7 +10,6 @@ import { captureFromHash } from '../domain/capture';
 import { addCaptures } from '../data/inbox';
 import { fmtRelative, localDateOf, todayISO } from '../domain/dates';
 import { openRecordMenu } from '../sheets/record';
-import { useSWUpdate } from './sw';
 import { Home } from '../screens/Home';
 import { Stock } from '../screens/Stock';
 import { ItemScreen } from '../screens/ItemDetail';
@@ -83,7 +82,6 @@ function Shell() {
   const ui = useUI();
   const desktop = useMedia('(min-width: 1024px)');
   const handled = useRef<string>('');
-  useSWUpdate(ui);
 
   // 기존 AI 링크(#/quick?...) 호환: 받은함에 초안으로 넣고 받은함으로 이동
   useEffect(() => {
